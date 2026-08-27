@@ -1,55 +1,145 @@
-import 'package:bermudez_mobileprog/constants.dart';
-import 'package:bermudez_mobileprog/widgets/custom_font.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:bermudez_mobileprog/screens/detail_screen.dart';
 
-class ProfileScreen extends StatefulWidget {
-  final String userName; 
+import '../constants.dart';
+import '../models/post.dart';
+import '../models/user.dart';
+import '../services/post_service.dart';
+import '../services/user_service.dart';
+import '../widgets/custom_font.dart';
+import '../widgets/post_card.dart';
+
+class ProfileScreen
+    extends StatefulWidget {
+  final String userName;
 
   const ProfileScreen({
-    super.key, 
-    required this.userName 
+    super.key,
+    required this.userName,
   });
 
   @override
-  State<ProfileScreen> createState() => _ProfileScreenState();
+  State<ProfileScreen> createState() =>
+      _ProfileScreenState();
 }
 
-class _ProfileScreenState extends State<ProfileScreen> with TickerProviderStateMixin {
-  
-  void _goToDetails(BuildContext context, {
-    required String name,
-    required String content,
-    required String date,
-    required int likes,
-    String img = '',
+class _ProfileScreenState
+    extends State<ProfileScreen>
+    with TickerProviderStateMixin {
+  final UserService _userService =
+      UserService();
+
+  final PostService _postService =
+      PostService();
+
+  User? _user;
+  Future<List<Post>>? _postsFuture;
+
+  bool _isLoadingUser = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadProfile();
+  }
+
+  Future<void> _loadProfile() async {
+    final User? user =
+        await _userService.getSavedUser();
+
+    if (!mounted) {
+      return;
+    }
+
+    setState(() {
+      _user = user;
+
+      if (user != null) {
+        _postsFuture =
+            _postService
+                .getPostsByUserId(
+          user.id,
+        );
+      } else {
+        _postsFuture =
+            Future.value(<Post>[]);
+      }
+
+      _isLoadingUser = false;
+    });
+  }
+
+  String get _displayName {
+    if (_user == null) {
+      return widget.userName;
+    }
+
+    final String fullName =
+        '${_user!.firstName} ${_user!.lastName}'
+            .trim();
+
+    if (fullName.isNotEmpty) {
+      return fullName;
+    }
+
+    return _user!.username;
+  }
+
+  Widget _profilePicture({
+    required double size,
   }) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => DetailScreen(
-          userName: name,
-          postContent: content,
-          date: date,
-          numOfLikes: likes,
-          imageUrl: img,
-          profileImageUrl: 'assets/images/jeje.jpg',
+    if (_user != null &&
+        _user!.image.isNotEmpty) {
+      return ClipOval(
+        child: Image.network(
+          _user!.image,
+          width: size,
+          height: size,
+          fit: BoxFit.cover,
+          errorBuilder: (
+            context,
+            error,
+            stackTrace,
+          ) {
+            return Image.asset(
+              'assets/images/owl.jpg',
+              width: size,
+              height: size,
+              fit: BoxFit.cover,
+            );
+          },
         ),
+      );
+    }
+
+    return ClipOval(
+      child: Image.asset(
+        'assets/images/owl.jpg',
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
       ),
     );
   }
 
- 
-  void _openPhoto(BuildContext context, String imagePath) {
+  void _openPhoto(
+    BuildContext context,
+    String imagePath,
+  ) {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (context) => Scaffold(
-          backgroundColor: Colors.black,
+        builder: (context) =>
+            Scaffold(
+          backgroundColor:
+              Colors.black,
           appBar: AppBar(
-            backgroundColor: Colors.black,
-            iconTheme: const IconThemeData(color: Colors.white),
+            backgroundColor:
+                Colors.black,
+            iconTheme:
+                const IconThemeData(
+              color: Colors.white,
+            ),
           ),
           body: Center(
             child: Image.asset(
@@ -64,25 +154,44 @@ class _ProfileScreenState extends State<ProfileScreen> with TickerProviderStateM
 
   @override
   Widget build(BuildContext context) {
+    final Color textColor =
+        Theme.of(context)
+            .colorScheme
+            .onSurface;
+
+    if (_isLoadingUser) {
+      return const Center(
+        child:
+            CircularProgressIndicator(),
+      );
+    }
+
     return DefaultTabController(
       length: 3,
       child: Scaffold(
-        backgroundColor: Colors.white,
         body: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment:
+              CrossAxisAlignment.start,
           children: [
-          
             Stack(
               clipBehavior: Clip.none,
               children: [
                 GestureDetector(
-                  onTap: () => _openPhoto(context, 'assets/images/gege.jpg'), // Click Cover to view
+                  onTap: () =>
+                      _openPhoto(
+                    context,
+                    'assets/images/gege.jpg',
+                  ),
                   child: Container(
                     height: 200.h,
                     width: double.infinity,
-                    decoration: const BoxDecoration(
-                      image: DecorationImage(
-                        image: AssetImage('assets/images/gege.jpg'),
+                    decoration:
+                        const BoxDecoration(
+                      image:
+                          DecorationImage(
+                        image: AssetImage(
+                          'assets/images/gege.jpg',
+                        ),
                         fit: BoxFit.cover,
                       ),
                     ),
@@ -93,22 +202,43 @@ class _ProfileScreenState extends State<ProfileScreen> with TickerProviderStateM
                   left: 20.w,
                   child: Stack(
                     children: [
-                      GestureDetector(
-                        onTap: () => _openPhoto(context, 'assets/images/jeje.jpg'), // Click Profile to view
-                        child: CircleAvatar(
-                          radius: 50.r,
-                          backgroundImage: const AssetImage('assets/images/jeje.jpg'),
+                      Container(
+                        width: 100.r,
+                        height: 100.r,
+                        decoration:
+                            BoxDecoration(
+                          shape:
+                              BoxShape.circle,
+                          border:
+                              Border.all(
+                            color:
+                                Theme.of(
+                                      context,
+                                    )
+                                    .scaffoldBackgroundColor,
+                            width: 4,
+                          ),
+                        ),
+                        child:
+                            _profilePicture(
+                          size: 100.r,
                         ),
                       ),
                       Positioned(
                         bottom: 0,
                         right: 0,
-                        child: GestureDetector(
-                          onTap: () => print("Camera Icon Clicked"),
-                          child: CircleAvatar(
-                            radius: 15.r,
-                            backgroundColor: Colors.grey,
-                            child: const Icon(Icons.camera_alt, size: 16, color: Colors.black),
+                        child:
+                            CircleAvatar(
+                          radius: 15.r,
+                          backgroundColor:
+                              Colors
+                                  .grey
+                                  .shade300,
+                          child: Icon(
+                            Icons.camera_alt,
+                            size: 16.sp,
+                            color:
+                                Colors.black,
                           ),
                         ),
                       ),
@@ -117,145 +247,97 @@ class _ProfileScreenState extends State<ProfileScreen> with TickerProviderStateM
                 ),
               ],
             ),
-
             SizedBox(height: 60.h),
-
             Padding(
-              padding: EdgeInsets.symmetric(horizontal: 20.w),
+              padding:
+                  EdgeInsets.symmetric(
+                horizontal: 20.w,
+              ),
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment:
+                    CrossAxisAlignment
+                        .start,
                 children: [
                   CustomFont(
-                    text: widget.userName, 
-                    fontWeight: FontWeight.bold,
+                    text: _displayName,
+                    fontWeight:
+                        FontWeight.bold,
                     fontSize: 20.sp,
-                    color: Colors.black,
+                    color: textColor,
                     maxLines: 1,
                   ),
+                  SizedBox(height: 3.h),
+                  if (_user != null)
+                    Text(
+                      '@${_user!.username}',
+                      style: TextStyle(
+                        fontSize: 13.sp,
+                        color:
+                            Colors.grey,
+                      ),
+                    ),
                   SizedBox(height: 10.h),
                   Row(
                     children: [
                       CustomButton(
-                        buttonName: 'Follow', 
-                        onPressed: () => print("Followed")
+                        buttonName:
+                            'Follow',
+                        onPressed: () {},
                       ),
-                      SizedBox(width: 10.w),
+                      SizedBox(
+                        width: 10.w,
+                      ),
                       CustomButton(
-                        buttonName: 'Message', 
-                        buttonType: 'outlined', 
-                        onPressed: () => print("Message clicked")
+                        buttonName:
+                            'Message',
+                        buttonType:
+                            'outlined',
+                        onPressed: () {},
                       ),
                     ],
                   ),
                 ],
               ),
             ),
-
             SizedBox(height: 10.h),
-
-      
             TabBar(
-              indicatorColor: FB_DARK_PRIMARY,
+              indicatorColor:
+                  FB_DARK_PRIMARY,
               tabs: [
-                Tab(child: CustomFont(text: 'Posts', fontSize: 15.sp, color: Colors.black, maxLines: 1)),
-                Tab(child: CustomFont(text: 'About', fontSize: 15.sp, color: Colors.black, maxLines: 1)),
-                Tab(child: CustomFont(text: 'Photos', fontSize: 15.sp, color: Colors.black, maxLines: 1)),
+                Tab(
+                  child: CustomFont(
+                    text: 'Posts',
+                    fontSize: 15.sp,
+                    color: textColor,
+                    maxLines: 1,
+                  ),
+                ),
+                Tab(
+                  child: CustomFont(
+                    text: 'About',
+                    fontSize: 15.sp,
+                    color: textColor,
+                    maxLines: 1,
+                  ),
+                ),
+                Tab(
+                  child: CustomFont(
+                    text: 'Photos',
+                    fontSize: 15.sp,
+                    color: textColor,
+                    maxLines: 1,
+                  ),
+                ),
               ],
             ),
-
             Expanded(
               child: TabBarView(
                 children: [
-              
-                  ListView(
-                    padding: EdgeInsets.all(10.w),
-                    children: [
-                      FeedPost(
-                        userName: widget.userName, 
-                        postContent: 'Enjoying learning Flutter 💙',
-                        date: 'Today',
-                        initialLikes: 100,
-                        profileImagePath: 'assets/images/jeje.jpg',
-                        hasImage: false,
-                        onCardTap: () => _goToDetails(
-                          context, 
-                          name: widget.userName, 
-                          content: 'Enjoying learning Flutter 💙', 
-                          date: 'Today', 
-                          likes: 100
-                        ),
-                      ),
-                      FeedPost(
-                        userName: widget.userName, 
-                        postContent: 'Profile screen implemented!',
-                        date: 'Today',
-                        initialLikes: 50,
-                        profileImagePath: 'assets/images/jeje.jpg',
-                        hasImage: true,
-                        onCardTap: () => _goToDetails(
-                          context, 
-                          name: widget.userName, 
-                          content: 'Profile screen implemented!', 
-                          date: 'Today', 
-                          likes: 50, 
-                          img: 'assets/images/gege.jpg'
-                        ),
-                      ),
-                    ],
+                  _buildPostsTab(),
+                  _buildAboutTab(
+                    textColor,
                   ),
-
-                  /// 🔹 ABOUT TAB
-                  Padding(
-                    padding: EdgeInsets.all(16.w),
-                    child: SingleChildScrollView(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          CustomFont(text: 'About Me', fontWeight: FontWeight.bold, fontSize: 18.sp, color: Colors.black, maxLines: 1),
-                          SizedBox(height: 10.h),
-                          CustomFont(
-                            // 8. Dynamic Name in Bio
-                            text: 'Hi! I am ${widget.userName}, a second-year IT student. I love coding, exploring new places, and creating mobile apps. I enjoy learning Flutter and building apps for fun.',
-                            fontSize: 14.sp, color: Colors.black, maxLines: 5,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-
-                
-                  Padding(
-                    padding: EdgeInsets.all(10.w),
-                    child: GridView.builder(
-                      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: 3,
-                        mainAxisSpacing: 5,
-                        crossAxisSpacing: 5,
-                      ),
-                      itemCount: 9,
-                      itemBuilder: (context, index) {
-                        return Material(
-                          color: Colors.transparent,
-                          child: InkWell(
-                            onTap: () {
-                              // Opens the photo alone in full screen
-                              _openPhoto(context, 'assets/images/gege.jpg');
-                            },
-                            child: Container(
-                              margin: EdgeInsets.all(2),
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(8.r),
-                                image: const DecorationImage(
-                                  image: AssetImage('assets/images/gege.jpg'),
-                                  fit: BoxFit.cover,
-                                ),
-                              ),
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                  ),
+                  _buildPhotosTab(),
                 ],
               ),
             ),
@@ -264,171 +346,332 @@ class _ProfileScreenState extends State<ProfileScreen> with TickerProviderStateM
       ),
     );
   }
+
+  Widget _buildPostsTab() {
+    return FutureBuilder<List<Post>>(
+      future: _postsFuture,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState ==
+            ConnectionState.waiting) {
+          return const Center(
+            child:
+                CircularProgressIndicator(),
+          );
+        }
+
+        if (snapshot.hasError) {
+          return Center(
+            child: Padding(
+              padding:
+                  EdgeInsets.all(20.w),
+              child: Column(
+                mainAxisAlignment:
+                    MainAxisAlignment
+                        .center,
+                children: [
+                  const Icon(
+                    Icons.error_outline,
+                    size: 45,
+                  ),
+                  SizedBox(
+                    height: 10.h,
+                  ),
+                  const Text(
+                    'Unable to load profile posts.',
+                  ),
+                  SizedBox(
+                    height: 10.h,
+                  ),
+                  ElevatedButton(
+                    onPressed:
+                        _loadProfile,
+                    child: const Text(
+                      'Retry',
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }
+
+        final List<Post> posts =
+            snapshot.data ?? [];
+
+        if (posts.isEmpty) {
+          return Center(
+            child: Text(
+              _user == null
+                  ? 'No user data available.'
+                  : 'No posts found for User ID ${_user!.id}.',
+            ),
+          );
+        }
+
+        return RefreshIndicator(
+          onRefresh: _loadProfile,
+          child: ListView.builder(
+            physics:
+                const AlwaysScrollableScrollPhysics(),
+            padding:
+                EdgeInsets.symmetric(
+              vertical: 5.h,
+            ),
+            itemCount: posts.length,
+            itemBuilder: (
+              context,
+              index,
+            ) {
+              final Post post =
+                  posts[index];
+
+              return PostCard(
+  postId: post.id,
+  userName: _displayName,
+  postContent: post.body,
+  date: 'Post #${post.id}',
+  numOfLikes: post.likes,
+  profileImagePath:
+      'assets/images/owl.jpg',
+  hasImage: false,
+);
+            },
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildAboutTab(
+    Color textColor,
+  ) {
+    return SingleChildScrollView(
+      padding: EdgeInsets.all(16.w),
+      child: Column(
+        crossAxisAlignment:
+            CrossAxisAlignment.start,
+        children: [
+          CustomFont(
+            text: 'About Me',
+            fontWeight:
+                FontWeight.bold,
+            fontSize: 18.sp,
+            color: textColor,
+            maxLines: 1,
+          ),
+          SizedBox(height: 15.h),
+          _aboutItem(
+            Icons.person,
+            'Name',
+            _displayName,
+          ),
+          if (_user != null) ...[
+            _aboutItem(
+              Icons.alternate_email,
+              'Username',
+              _user!.username,
+            ),
+            _aboutItem(
+              Icons.email_outlined,
+              'Email',
+              _user!.email,
+            ),
+            _aboutItem(
+              Icons.badge_outlined,
+              'User ID',
+              '${_user!.id}',
+            ),
+            _aboutItem(
+              Icons.person_outline,
+              'Gender',
+              _user!.gender,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _aboutItem(
+    IconData icon,
+    String title,
+    String value,
+  ) {
+    return Padding(
+      padding:
+          EdgeInsets.only(bottom: 15.h),
+      child: Row(
+        crossAxisAlignment:
+            CrossAxisAlignment.start,
+        children: [
+          Icon(
+            icon,
+            size: 22.sp,
+          ),
+          SizedBox(width: 12.w),
+          Expanded(
+            child: Column(
+              crossAxisAlignment:
+                  CrossAxisAlignment
+                      .start,
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 12.sp,
+                    color: Colors.grey,
+                  ),
+                ),
+                SizedBox(height: 2.h),
+                Text(
+                  value,
+                  style: TextStyle(
+                    fontSize: 14.sp,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPhotosTab() {
+    return Padding(
+      padding: EdgeInsets.all(10.w),
+      child: GridView.builder(
+        gridDelegate:
+            const SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 3,
+          mainAxisSpacing: 5,
+          crossAxisSpacing: 5,
+        ),
+        itemCount: 9,
+        itemBuilder: (
+          context,
+          index,
+        ) {
+          return Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: () {
+                _openPhoto(
+                  context,
+                  'assets/images/gege.jpg',
+                );
+              },
+              child: Container(
+                margin:
+                    const EdgeInsets.all(
+                  2,
+                ),
+                decoration:
+                    BoxDecoration(
+                  borderRadius:
+                      BorderRadius
+                          .circular(
+                    8.r,
+                  ),
+                  image:
+                      const DecorationImage(
+                    image: AssetImage(
+                      'assets/images/gege.jpg',
+                    ),
+                    fit: BoxFit.cover,
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
 }
 
-class CustomButton extends StatelessWidget {
+class CustomButton
+    extends StatelessWidget {
   final String buttonType;
   final String buttonName;
-  final Color fontColor;
-  final Color outlineColor;
+  final Color? fontColor;
+  final Color? outlineColor;
   final VoidCallback onPressed;
 
   const CustomButton({
     super.key,
     this.buttonType = 'elevated',
     required this.buttonName,
-    this.fontColor = Colors.black,
-    this.outlineColor = Colors.black,
+    this.fontColor,
+    this.outlineColor,
     required this.onPressed,
   });
 
   @override
   Widget build(BuildContext context) {
-    if (buttonType.toLowerCase() == 'outlined') {
+    final Color currentTextColor =
+        fontColor ??
+            Theme.of(context)
+                .colorScheme
+                .onSurface;
+
+    final Color currentOutlineColor =
+        outlineColor ??
+            Theme.of(context)
+                .colorScheme
+                .outline;
+
+    if (buttonType.toLowerCase() ==
+        'outlined') {
       return OutlinedButton(
         onPressed: onPressed,
-        style: OutlinedButton.styleFrom(
-          padding: EdgeInsets.symmetric(horizontal: 30.w, vertical: 10.h),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-          side: BorderSide(color: outlineColor),
-        ),
-        child: CustomFont(text: buttonName, fontSize: 12.sp, color: fontColor, maxLines: 1),
-      );
-    } else {
-      return ElevatedButton(
-        onPressed: onPressed,
-        style: ElevatedButton.styleFrom(
-          padding: EdgeInsets.symmetric(horizontal: 30.w, vertical: 10.h),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-        ),
-        child: CustomFont(text: buttonName, fontSize: 12.sp, color: fontColor, maxLines: 1),
-      );
-    }
-  }
-}
-
-class FeedPost extends StatefulWidget {
-  final String userName;
-  final String postContent;
-  final String date;
-  final int initialLikes;
-  final String profileImagePath;
-  final bool hasImage;
-  final VoidCallback onCardTap; 
-
-  const FeedPost({
-    super.key,
-    required this.userName,
-    required this.postContent,
-    required this.date,
-    required this.initialLikes,
-    required this.profileImagePath,
-    this.hasImage = false,
-    required this.onCardTap,
-  });
-
-  @override
-  State<FeedPost> createState() => _FeedPostState();
-}
-
-class _FeedPostState extends State<FeedPost> {
-  late int likes;
-  bool isLiked = false;
-
-  @override
-  void initState() {
-    super.initState();
-    likes = widget.initialLikes;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      margin: EdgeInsets.only(bottom: 20.h),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          GestureDetector(
-            onTap: widget.onCardTap,
-            child: Container(
-              color: Colors.transparent, 
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      CircleAvatar(
-                        radius: 20.r,
-                        backgroundImage: AssetImage(widget.profileImagePath),
-                      ),
-                      SizedBox(width: 10.w),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          CustomFont(text: widget.userName, fontWeight: FontWeight.bold, fontSize: 16.sp, color: Colors.black, maxLines: 1),
-                          Row(
-                            children: [
-                              CustomFont(text: widget.date, fontSize: 12.sp, color: Colors.grey, maxLines: 1),
-                              SizedBox(width: 5.w),
-                              Icon(Icons.public, size: 12.sp, color: Colors.grey),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                  SizedBox(height: 10.h),
-                  CustomFont(text: widget.postContent, fontSize: 14.sp, color: Colors.black, maxLines: 3),
-                  SizedBox(height: 10.h),
-                  if (widget.hasImage)
-                    Container(
-                      height: 200.h,
-                      width: double.infinity,
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(10),
-                        image: const DecorationImage(
-                          image: AssetImage('assets/images/gege.jpg'),
-                          fit: BoxFit.cover,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
+        style:
+            OutlinedButton.styleFrom(
+          padding:
+              EdgeInsets.symmetric(
+            horizontal: 30.w,
+            vertical: 10.h,
+          ),
+          shape:
+              RoundedRectangleBorder(
+            borderRadius:
+                BorderRadius.circular(
+              10,
             ),
           ),
-          
-          SizedBox(height: 10.h),
-
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              TextButton.icon(
-                onPressed: () {
-                  setState(() {
-                    isLiked = !isLiked;
-                    isLiked ? likes++ : likes--;
-                  });
-                },
-                icon: Icon(Icons.thumb_up, color: isLiked ? Colors.blue : FB_DARK_PRIMARY),
-                label: Text(
-                  likes == 0 ? 'Like' : '$likes',
-                  style: TextStyle(color: isLiked ? Colors.blue : FB_DARK_PRIMARY),
-                ),
-              ),
-              TextButton.icon(
-                onPressed: () {}, 
-                icon: const Icon(Icons.comment, color: FB_DARK_PRIMARY),
-                label: const Text('Comment', style: TextStyle(color: FB_DARK_PRIMARY)),
-              ),
-              TextButton.icon(
-                onPressed: () {}, 
-                icon: const Icon(Icons.share, color: FB_DARK_PRIMARY),
-                label: const Text('Share', style: TextStyle(color: FB_DARK_PRIMARY)),
-              ),
-            ],
+          side: BorderSide(
+            color:
+                currentOutlineColor,
           ),
-          const Divider(),
-        ],
+        ),
+        child: CustomFont(
+          text: buttonName,
+          fontSize: 12.sp,
+          color: currentTextColor,
+          maxLines: 1,
+        ),
+      );
+    }
+
+    return ElevatedButton(
+      onPressed: onPressed,
+      style: ElevatedButton.styleFrom(
+        padding: EdgeInsets.symmetric(
+          horizontal: 30.w,
+          vertical: 10.h,
+        ),
+        shape: RoundedRectangleBorder(
+          borderRadius:
+              BorderRadius.circular(
+            10,
+          ),
+        ),
+      ),
+      child: CustomFont(
+        text: buttonName,
+        fontSize: 12.sp,
+        color: currentTextColor,
+        maxLines: 1,
       ),
     );
   }

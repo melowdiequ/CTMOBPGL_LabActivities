@@ -1,5 +1,7 @@
-// ignore_for_file: constant_identifier_names
+
 import 'package:flutter/material.dart';
+
+const String host = 'https://dummyjson.com';
 
 const Color FB_PRIMARY = Color(0xFF1B1931);
 const Color FB_SECONDARY = Color(0xFF44174E);
